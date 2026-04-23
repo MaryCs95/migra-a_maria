@@ -100,6 +100,40 @@ function setAutoPdfEnabled(enabled) {
   localStorage.setItem(AUTO_PDF_ENABLED_KEY, String(enabled));
 }
 
+function isIosDevice() {
+  const userAgent = navigator.userAgent || navigator.vendor || "";
+  const isClassicIos = /iPad|iPhone|iPod/.test(userAgent);
+  const isIpadOsDesktopMode =
+    navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+  return isClassicIos || isIpadOsDesktopMode;
+}
+
+function downloadPdfFile(doc, filename) {
+  if (isIosDevice()) {
+    const blob = doc.output("blob");
+    const url = URL.createObjectURL(blob);
+    const openedTab = window.open(url, "_blank");
+    if (!openedTab) {
+      window.location.href = url;
+    }
+    pdfStatus.textContent = `PDF listo: ${filename}. En iOS usa Compartir > Guardar en Archivos.`;
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  }
+
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  pdfStatus.textContent = `PDF descargado: ${filename}`;
+  return true;
+}
+
 function render() {
   const allEntries = readEntries().sort((a, b) => (a.date < b.date ? 1 : -1));
   const monthlyEntries = filterEntriesByMonth(allEntries, getSelectedMonth());
@@ -165,55 +199,63 @@ function renderTable(entries) {
 }
 
 function generateMonthlyPdf(month = getSelectedMonth()) {
-  const entries = filterEntriesByMonth(readEntries(), month).sort((a, b) =>
-    a.date > b.date ? 1 : -1
-  );
+  try {
+    const targetMonth =
+      typeof month === "string" && /^\d{4}-\d{2}$/.test(month)
+        ? month
+        : getSelectedMonth();
+    const entries = filterEntriesByMonth(readEntries(), targetMonth).sort((a, b) =>
+      a.date > b.date ? 1 : -1
+    );
 
-  const intensitySum = entries.reduce((total, entry) => total + entry.intensity, 0);
-  const avg = entries.length ? (intensitySum / entries.length).toFixed(1) : "0.0";
-  const hours = entries.reduce((total, entry) => total + entry.duration, 0);
+    const intensitySum = entries.reduce((total, entry) => total + entry.intensity, 0);
+    const avg = entries.length ? (intensitySum / entries.length).toFixed(1) : "0.0";
+    const hours = entries.reduce((total, entry) => total + entry.duration, 0);
 
-  const jsPdfApi = window.jspdf;
-  if (!jsPdfApi || !jsPdfApi.jsPDF) {
-    alert("No se pudo cargar la libreria de PDF.");
+    const jsPdfApi = window.jspdf;
+    if (!jsPdfApi || !jsPdfApi.jsPDF) {
+      pdfStatus.textContent = "Error: no se pudo cargar la libreria PDF.";
+      return false;
+    }
+
+    const doc = new jsPdfApi.jsPDF();
+    const monthLabel = getMonthLabel(targetMonth);
+    const fileMonth = targetMonth.replace("-", "_");
+
+    doc.setFontSize(16);
+    doc.text("Informe mensual de crisis de migraña", 14, 20);
+    doc.setFontSize(12);
+    doc.text(`Mes: ${monthLabel}`, 14, 30);
+    doc.text(`Total de crisis: ${entries.length}`, 14, 38);
+    doc.text(`Intensidad promedio: ${avg}`, 14, 46);
+    doc.text(`Horas totales: ${hours}`, 14, 54);
+
+    let y = 66;
+    doc.setFontSize(11);
+    doc.text("Detalle de registros:", 14, y);
+    y += 8;
+
+    if (!entries.length) {
+      doc.text("No hay registros para este mes.", 14, y);
+    } else {
+      entries.forEach((entry) => {
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+        const note = entry.notes ? entry.notes : "-";
+        const line = `${entry.date} | Int: ${entry.intensity}/10 | Dur: ${entry.duration}h | Notas: ${note}`;
+        const wrapped = doc.splitTextToSize(line, 180);
+        doc.text(wrapped, 14, y);
+        y += wrapped.length * 6 + 2;
+      });
+    }
+
+    return downloadPdfFile(doc, `migranas_${fileMonth}.pdf`);
+  } catch (error) {
+    pdfStatus.textContent = "Error al generar el PDF. Intenta de nuevo.";
     return false;
   }
-
-  const doc = new jsPdfApi.jsPDF();
-  const monthLabel = getMonthLabel(month);
-  const fileMonth = month.replace("-", "_");
-
-  doc.setFontSize(16);
-  doc.text("Informe mensual de crisis de migraña", 14, 20);
-  doc.setFontSize(12);
-  doc.text(`Mes: ${monthLabel}`, 14, 30);
-  doc.text(`Total de crisis: ${entries.length}`, 14, 38);
-  doc.text(`Intensidad promedio: ${avg}`, 14, 46);
-  doc.text(`Horas totales: ${hours}`, 14, 54);
-
-  let y = 66;
-  doc.setFontSize(11);
-  doc.text("Detalle de registros:", 14, y);
-  y += 8;
-
-  if (!entries.length) {
-    doc.text("No hay registros para este mes.", 14, y);
-  } else {
-    entries.forEach((entry) => {
-      if (y > 270) {
-        doc.addPage();
-        y = 20;
-      }
-      const note = entry.notes ? entry.notes : "-";
-      const line = `${entry.date} | Int: ${entry.intensity}/10 | Dur: ${entry.duration}h | Notas: ${note}`;
-      const wrapped = doc.splitTextToSize(line, 180);
-      doc.text(wrapped, 14, y);
-      y += wrapped.length * 6 + 2;
-    });
-  }
-
-  doc.save(`migrañas_${fileMonth}.pdf`);
-  return true;
 }
 
 function tryAutoGenerateLastMonthPdf() {
@@ -306,7 +348,10 @@ form.addEventListener("submit", (event) => {
 });
 
 monthFilter.addEventListener("change", render);
-exportPdfBtn.addEventListener("click", generateMonthlyPdf);
+exportPdfBtn.addEventListener("click", () => {
+  pdfStatus.textContent = "Generando PDF...";
+  generateMonthlyPdf();
+});
 autoPdfEnabled.addEventListener("change", () => {
   setAutoPdfEnabled(autoPdfEnabled.checked);
   render();
