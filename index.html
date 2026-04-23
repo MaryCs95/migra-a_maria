@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2563eb" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <title>Registro de Migrañas</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <h1>Registro de crisis de migraña</h1>
+        <p>Guarda tus episodios y revisa tu resumen mensual.</p>
+        <div class="install-actions">
+          <button id="install-app-btn" type="button" hidden>Instalar app</button>
+          <p id="install-status" class="install-status"></p>
+        </div>
+      </header>
+
+      <section class="card">
+        <h2>Nueva crisis</h2>
+        <form id="entry-form" class="entry-form">
+          <label>
+            Fecha
+            <input id="date" name="date" type="date" required />
+          </label>
+
+          <label>
+            Intensidad (1-10)
+            <input
+              id="intensity"
+              name="intensity"
+              type="number"
+              min="1"
+              max="10"
+              required
+            />
+          </label>
+
+          <label>
+            Duración (horas)
+            <input id="duration" name="duration" type="number" min="1" required />
+          </label>
+
+          <label>
+            Notas (opcional)
+            <textarea id="notes" name="notes" rows="3"></textarea>
+          </label>
+
+          <button type="submit">Guardar crisis</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-title-row">
+          <h2>Resumen mensual</h2>
+          <label class="month-filter">
+            Mes
+            <input id="month-filter" type="month" />
+          </label>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-box">
+            <span class="label">Crisis registradas</span>
+            <strong id="total-crisis">0</strong>
+          </article>
+          <article class="stat-box">
+            <span class="label">Intensidad promedio</span>
+            <strong id="avg-intensity">0.0</strong>
+          </article>
+          <article class="stat-box">
+            <span class="label">Horas totales</span>
+            <strong id="total-hours">0</strong>
+          </article>
+        </div>
+
+        <div class="pdf-actions">
+          <button id="export-pdf-btn" type="button">Generar PDF mensual</button>
+          <label class="auto-pdf-toggle">
+            <input id="auto-pdf-enabled" type="checkbox" />
+            Generar PDF automático al iniciar un nuevo mes
+          </label>
+          <p id="pdf-status" class="pdf-status"></p>
+        </div>
+
+        <div>
+          <h3>Crisis por día</h3>
+          <ul id="daily-list" class="daily-list"></ul>
+        </div>
+
+        <div>
+          <h3>Historial del mes</h3>
+          <div class="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Intensidad</th>
+                  <th>Duración</th>
+                  <th>Notas</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

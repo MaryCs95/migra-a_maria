@@ -1,0 +1,19 @@
+{
+  "name": "Registro de Migrañas",
+  "short_name": "Migrañas",
+  "description": "App para registrar crisis de migraña y generar informes mensuales.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fb",
+  "theme_color": "#2563eb",
+  "lang": "es-ES",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
